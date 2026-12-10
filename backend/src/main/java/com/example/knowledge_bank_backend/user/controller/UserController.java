@@ -4,6 +4,8 @@ import com.example.knowledge_bank_backend.user.dto.RegisterUserRequest;
 import com.example.knowledge_bank_backend.user.dto.RegistrationResponse;
 import com.example.knowledge_bank_backend.user.dto.UserResponse;
 import com.example.knowledge_bank_backend.user.service.UserService;
+import com.example.knowledge_bank_backend.user.dto.LoginRequest;
+import com.example.knowledge_bank_backend.user.dto.LoginResponse;
 
 import jakarta.validation.Valid;
 
@@ -32,4 +34,12 @@ public class UserController {
     public UserResponse getUser(@PathVariable Long userId) {
         return userService.getUser(userId);
     }
+
+@PostMapping("/login")
+public LoginResponse login(
+        @Valid @RequestBody LoginRequest request) {
+
+    return userService.login(request);
+}
+
 }

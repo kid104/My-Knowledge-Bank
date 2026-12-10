@@ -14,6 +14,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.knowledge_bank_backend.user.dto.LoginRequest;
+import com.example.knowledge_bank_backend.user.dto.LoginResponse;
+import java.util.List;
+
 import java.util.NoSuchElementException;
 
 @Service
@@ -92,4 +96,42 @@ public class UserService {
                 user.getAccountStatus(),
                 user.isEmailVerified());
     }
+
+
+@Transactional(readOnly = true)
+public LoginResponse login(LoginRequest request) {
+
+    String identifier = request.identifier().trim();
+
+    User user = userRepository.findByEmailIgnoreCase(identifier)
+            .or(() -> userRepository.findByUsernameIgnoreCase(identifier))
+            .orElseThrow(() -> new IllegalArgumentException("Invalid email/username or password"));
+
+    if (!passwordEncoder.matches(
+            request.password(),
+            user.getPasswordHash())) {
+
+        throw new IllegalArgumentException(
+                "Invalid email/username or password");
+    }
+
+    if (!"ACTIVE".equalsIgnoreCase(user.getAccountStatus())) {
+        throw new IllegalArgumentException(
+                "This account is not active");
+    }
+
+    List<WorkspaceResponse> workspaces = workspaceService.getUserWorkspaces(user.getUserId());
+
+    WorkspaceResponse personalWorkspace = workspaces.stream()
+            .filter(w -> "PERSONAL".equalsIgnoreCase(w.workspaceType()))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException(
+                    "Personal workspace not found"));
+
+    return new LoginResponse(
+            "Login successful",
+            toResponse(user),
+            personalWorkspace);
+}
+
 }

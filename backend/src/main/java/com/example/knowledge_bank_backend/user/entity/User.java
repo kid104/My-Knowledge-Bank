@@ -96,4 +96,9 @@ public class User {
     public boolean isEmailVerified() {
         return emailVerified;
     }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
 }
