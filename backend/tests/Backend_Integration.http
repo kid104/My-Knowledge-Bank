@@ -1,0 +1,247 @@
+@base = http://localhost:8080
+@userId = 1
+@workspaceId = 1
+@itemId = 1
+@lessonId = 1
+@pathId = 1
+@quizId = 1
+@deckId = 1
+@conversationId = 1
+@deviceId = 1
+@generationId = 1
+@sessionId = 1
+
+### 01 - Register a new user (use a unique email and username each time)
+POST {{base}}/api/users/register
+Content-Type: application/json
+
+{
+  "email": "integration-test@example.com",
+  "username": "integrationtest",
+  "password": "TestPassword123",
+  "fullName": "Integration Test",
+  "workspaceName": "Integration Test Workspace"
+}
+
+### 02 - Read the user
+GET {{base}}/api/users/{{userId}}
+
+### 03 - List workspaces for user
+GET {{base}}/api/workspaces/user/{{userId}}
+
+### 04 - Create a subject
+POST {{base}}/api/workspaces/{{workspaceId}}/subjects
+Content-Type: application/json
+
+{
+  "name": "Computer Science",
+  "description": "Computer science study materials",
+  "color": "#3366CC",
+  "icon": "computer",
+  "displayOrder": 1
+}
+
+### 05 - Create a knowledge item
+POST {{base}}/api/knowledge-items
+Content-Type: application/json
+
+{
+  "workspaceId": {{workspaceId}},
+  "createdByUserId": {{userId}},
+  "title": "Integration Test - Machine Learning",
+  "summary": "A short introduction to machine learning.",
+  "itemType": "NOTE",
+  "itemStatus": "ACTIVE",
+  "favorite": false,
+  "contentFormat": "MARKDOWN",
+  "contentText": "# Machine Learning\n\nMachine learning is a field of artificial intelligence.",
+  "contentJson": null
+}
+
+### 06 - Search knowledge items
+GET {{base}}/api/workspaces/{{workspaceId}}/search?query=machine&limit=30
+
+### 07 - List workspace knowledge items
+GET {{base}}/api/workspaces/{{workspaceId}}/knowledge-items
+
+### 08 - Create an AI conversation (requires Ollama for messages, not for creation)
+POST {{base}}/api/workspaces/{{workspaceId}}/ai/conversations
+Content-Type: application/json
+
+{
+  "userId": {{userId}},
+  "title": "Integration test conversation"
+}
+
+### 09 - List AI conversations
+GET {{base}}/api/workspaces/{{workspaceId}}/ai/conversations?userId={{userId}}
+
+### 10 - Send a message (requires Ollama running with qwen3:4b installed)
+POST {{base}}/api/ai/conversations/{{conversationId}}/messages
+Content-Type: application/json
+
+{
+  "userId": {{userId}},
+  "message": "Explain machine learning in three simple bullet points."
+}
+
+### 11 - Read AI conversation messages
+GET {{base}}/api/ai/conversations/{{conversationId}}/messages?userId={{userId}}
+
+### 12 - Generate an AI knowledge draft (requires Ollama)
+POST {{base}}/api/workspaces/{{workspaceId}}/ai/generations
+Content-Type: application/json
+
+{
+  "userId": {{userId}},
+  "generationType": "SUMMARY",
+  "title": "Reviewed machine learning summary",
+  "prompt": "Summarize the supplied material into concise study notes.",
+  "inputText": "Machine learning is a field of artificial intelligence that enables systems to learn patterns from data.",
+  "provider": "OLLAMA",
+  "model": "qwen3:4b"
+}
+
+### 13 - List AI generations
+GET {{base}}/api/workspaces/{{workspaceId}}/ai/generations
+
+### 14 - Approve a pending generation (replace generationId with returned ID)
+POST {{base}}/api/ai/generations/{{generationId}}/approve
+Content-Type: application/json
+
+{
+  "title": "Machine Learning - Approved Notes"
+}
+
+### 15 - Create a learning path
+POST {{base}}/api/workspaces/{{workspaceId}}/learning-paths
+Content-Type: application/json
+
+{
+  "title": "Machine Learning Fundamentals",
+  "description": "A beginner learning path",
+  "difficultyLevel": "BEGINNER",
+  "estimatedMinutes": 120,
+  "pathStatus": "DRAFT",
+  "createdByUserId": {{userId}}
+}
+
+### 16 - Create a lesson
+POST {{base}}/api/workspaces/{{workspaceId}}/lessons
+Content-Type: application/json
+
+{
+  "title": "Introduction to Machine Learning",
+  "description": "Basic concepts",
+  "estimatedMinutes": 30,
+  "lessonStatus": "DRAFT",
+  "createdByUserId": {{userId}}
+}
+
+### 17 - Attach lesson to path
+PUT {{base}}/api/learning-paths/{{pathId}}/lessons
+Content-Type: application/json
+
+{
+  "lessons": [
+    {
+      "lessonId": {{lessonId}},
+      "sequenceOrder": 1,
+      "required": true
+    }
+  ]
+}
+
+### 18 - Mark lesson completed (also updates daily activity)
+PUT {{base}}/api/lessons/{{lessonId}}/progress/users/{{userId}}
+Content-Type: application/json
+
+{
+  "progressStatus": "COMPLETED",
+  "progressPercent": 100,
+  "lastPosition": 10
+}
+
+### 19 - Create a study session
+POST {{base}}/api/analytics/sessions
+Content-Type: application/json
+
+{
+  "workspaceId": {{workspaceId}},
+  "userId": {{userId}},
+  "sessionType": "READING",
+  "relatedEntityId": {{itemId}},
+  "notes": "Integration test session"
+}
+
+### 20 - Finish study session (also updates daily activity)
+POST {{base}}/api/analytics/sessions/{{sessionId}}/finish
+
+### 21 - Read analytics summary
+GET {{base}}/api/analytics/workspaces/{{workspaceId}}/users/{{userId}}/summary
+
+### 22 - Create a study goal
+POST {{base}}/api/analytics/goals
+Content-Type: application/json
+
+{
+  "workspaceId": {{workspaceId}},
+  "userId": {{userId}},
+  "goalType": "STUDY_MINUTES",
+  "targetValue": 45,
+  "periodType": "DAILY"
+}
+
+### 23 - Create notification
+POST {{base}}/api/notifications
+Content-Type: application/json
+
+{
+  "workspaceId": {{workspaceId}},
+  "userId": {{userId}},
+  "notificationType": "REMINDER",
+  "title": "Integration test",
+  "message": "This is a test notification."
+}
+
+### 24 - List notifications
+GET {{base}}/api/notifications/workspaces/{{workspaceId}}/users/{{userId}}
+
+### 25 - Register sync device
+POST {{base}}/api/sync/devices
+Content-Type: application/json
+
+{
+  "workspaceId": {{workspaceId}},
+  "userId": {{userId}},
+  "deviceUuid": "a9f70f7e-50c5-4df8-b3d8-4dbd2a1d8b11",
+  "deviceName": "Integration Test PC",
+  "platform": "WINDOWS"
+}
+
+### 26 - Push sync operation (currently stored as RECEIVED; not applied to knowledge records)
+POST {{base}}/api/sync/devices/{{deviceId}}/operations
+Content-Type: application/json
+
+{
+  "operationUuid": "f8f7e0ab-1f13-4f9f-b90a-1f1a7f0a1111",
+  "entityType": "KNOWLEDGE_ITEM",
+  "entityId": "integration-test-item",
+  "operationType": "UPDATE",
+  "payloadJson": "{\"title\":\"Offline update\"}",
+  "clientVersion": 2
+}
+
+### 27 - Pull sync operations
+GET {{base}}/api/sync/devices/{{deviceId}}/changes?after=0
+
+### 28 - System diagnostics
+GET {{base}}/api/system/health
+
+### 29 - Upload an attachment
+# Use Postman form-data for easier file selection:
+# POST /api/workspaces/{workspaceId}/knowledge-items/{itemId}/files
+# form-data: file = File; userId = Text
+
+### 30 - List attachments
+GET {{base}}/api/workspaces/{{workspaceId}}/knowledge-items/{{itemId}}/files

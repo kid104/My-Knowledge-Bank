@@ -8,6 +8,8 @@ spring:
     username: root
     password: ""
     driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      connection-init-sql: SET time_zone = '+00:00'
 
   jpa:
     hibernate:
@@ -24,6 +26,11 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: true
 
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
+
 server:
   port: 8080
 
@@ -37,3 +44,11 @@ logging:
   level:
     org.springframework.web: INFO
     org.hibernate.SQL: INFO
+
+knowledge-bank:
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      model: qwen3:4b
+  storage:
+    root: ./knowledge-bank-files

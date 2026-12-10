@@ -1,0 +1,18 @@
+package com.example.knowledge_bank_backend.analytics.service;
+import org.springframework.jdbc.core.JdbcTemplate;import org.springframework.stereotype.Service;import java.util.*;
+@Service public class AnalyticsService{private final JdbcTemplate db;public AnalyticsService(JdbcTemplate db){this.db=db;}
+public Map<String,Object> start(Map<String,Object>b){long w=n(b,"workspaceId"),u=n(b,"userId");db.update("INSERT INTO study_sessions(workspace_id,user_id,session_type,related_entity_id,notes) VALUES(?,?,?,?,?)",w,u,s(b,"sessionType"),b.get("relatedEntityId"),b.get("notes"));Long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);return db.queryForMap("SELECT * FROM study_sessions WHERE session_id=?",id);}
+@org.springframework.transaction.annotation.Transactional
+public Map<String,Object> finish(long id){
+ Map<String,Object> before=db.queryForMap("SELECT * FROM study_sessions WHERE session_id=?",id);
+ if(before.get("ended_at")==null){
+  db.update("UPDATE study_sessions SET ended_at=CURRENT_TIMESTAMP(6),duration_seconds=TIMESTAMPDIFF(SECOND,started_at,CURRENT_TIMESTAMP(6)) WHERE session_id=? AND ended_at IS NULL",id);
+  db.update("INSERT INTO daily_activity(workspace_id,user_id,activity_date,minutes_studied) SELECT workspace_id,user_id,DATE(started_at),FLOOR(COALESCE(duration_seconds,0)/60) FROM study_sessions WHERE session_id=? ON DUPLICATE KEY UPDATE minutes_studied=minutes_studied+VALUES(minutes_studied)",id);
+ }
+ return db.queryForMap("SELECT * FROM study_sessions WHERE session_id=?",id);
+}
+public List<Map<String,Object>> sessions(long w,long u){return db.queryForList("SELECT * FROM study_sessions WHERE workspace_id=? AND user_id=? ORDER BY started_at DESC LIMIT 100",w,u);}
+public Map<String,Object> summary(long w,long u){Map<String,Object> r=new HashMap<>();r.put("sessions",db.queryForObject("SELECT COUNT(*) FROM study_sessions WHERE workspace_id=? AND user_id=?",Long.class,w,u));r.put("totalStudySeconds",db.queryForObject("SELECT COALESCE(SUM(duration_seconds),0) FROM study_sessions WHERE workspace_id=? AND user_id=?",Long.class,w,u));r.put("itemsCreated",db.queryForObject("SELECT COUNT(*) FROM knowledge_items WHERE workspace_id=? AND created_by_user_id=? AND is_archived=0",Long.class,w,u));r.put("lessonsCompleted",db.queryForObject("SELECT COUNT(*) FROM lesson_progress lp JOIN lessons l ON l.lesson_id=lp.lesson_id WHERE l.workspace_id=? AND lp.user_id=? AND lp.progress_status='COMPLETED'",Long.class,w,u));r.put("dailyActivity",db.queryForList("SELECT activity_date,minutes_studied,items_created,lessons_completed,cards_reviewed FROM daily_activity WHERE workspace_id=? AND user_id=? AND activity_date>=DATE_SUB(CURDATE(),INTERVAL 30 DAY) ORDER BY activity_date",w,u));return r;}
+public Map<String,Object> goal(Map<String,Object>b){long w=n(b,"workspaceId"),u=n(b,"userId");db.update("INSERT INTO study_goals(workspace_id,user_id,goal_type,target_value,period_type) VALUES(?,?,?,?,?)",w,u,s(b,"goalType"),n(b,"targetValue"),b.getOrDefault("periodType","DAILY"));Long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);return db.queryForMap("SELECT * FROM study_goals WHERE goal_id=?",id);}
+public List<Map<String,Object>> goals(long w,long u){return db.queryForList("SELECT * FROM study_goals WHERE workspace_id=? AND user_id=? ORDER BY goal_id DESC",w,u);}
+private static long n(Map<String,Object>b,String k){Object v=b.get(k);if(!(v instanceof Number))throw new IllegalArgumentException(k+" is required");return ((Number)v).longValue();}private static String s(Map<String,Object>b,String k){Object v=b.get(k);if(v==null||v.toString().isBlank())throw new IllegalArgumentException(k+" is required");return v.toString();}}

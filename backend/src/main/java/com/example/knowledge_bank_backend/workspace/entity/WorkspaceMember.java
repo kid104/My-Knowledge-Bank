@@ -44,7 +44,7 @@ public class WorkspaceMember {
 
     @PrePersist
     protected void onCreate() {
-        joinedAt = LocalDateTime.now();
+        joinedAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
     }
 
     public Long getMembershipId() {
