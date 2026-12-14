@@ -1,15 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-
-class AppColors {
-  static const ink = Color(0xFF242424);
-  static const canvas = Color(0xFFF5F6F8);
-  static const orange = Color(0xFFF15A35);
-  static const blue = Color(0xFF315B78);
-  static const muted = Color(0xFF89919B);
-  static const card = Color(0xFFFFFFFF);
-  static const darkCard = Color(0xFF303030);
-}
+import 'app_colors.dart';
 
 class AppTheme {
   static ThemeData get light => ThemeData(

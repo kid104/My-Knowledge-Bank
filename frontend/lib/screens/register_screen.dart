@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_state.dart';
-
-import 'login_screen.dart';
 import '../core/app_colors.dart';
+import '../core/app_theme.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -30,9 +30,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Widget _brand() => Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    const Text('Knowledge Bank', style: TextStyle(color: AppColors.white, fontSize: 38, fontWeight: FontWeight.w800)),
+    const Text('Knowledge Bank', style: TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w800)),
     const SizedBox(height: 12),
-    Text('Build a space for everything you learn.', style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: 18)),
+    Text('Build a space for everything you learn.', style: TextStyle(color: Colors.white.withOpacity(.72), fontSize: 18)),
     const SizedBox(height: 34),
     const Wrap(spacing: 10, runSpacing: 10, children: [
       _Pill('Science', Color(0xFF75B843)), _Pill('Technology', Color(0xFF2786D8)),
@@ -55,26 +55,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Color(0xFFFF8B78)))),
       const SizedBox(height: 20),
       FilledButton(onPressed: busy ? null : _submit, style: FilledButton.styleFrom(backgroundColor: AppColors.orange, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)), child: busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Create my Knowledge Bank')),
-      const SizedBox(height: 10), Text('Prototype: authentication is intentionally deferred. Registration creates your backend user and workspace.', style: TextStyle(color: Colors.white.withOpacity(.48), fontSize: 11)),
-    TextButton(
-              onPressed: () async {
-                final loggedIn = await Navigator.push<bool>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const LoginScreen(),
-                  ),
-                );
-
-                if (loggedIn == true && context.mounted) {
-                  // Navigate to your existing main application screen.
-                  // Use the same navigation logic as after successful registration.
-                }
-              },
-              child: const Text(
-                'Already have an account? Log In',
-              ),
-            ),
-          ])));
+      const SizedBox(height: 10),
+      TextButton(onPressed: busy ? null : () async {
+        await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen()));
+      }, child: const Text('Already have an account? Log in', style: TextStyle(color: AppColors.white))),
+    ])));
 
   String? _required(String? v) => v == null || v.trim().isEmpty ? 'Required' : null;
   Widget _field(TextEditingController c, String label, {String? Function(String?)? validator, bool obscure = false, TextInputType? keyboard, Widget? suffix}) =>

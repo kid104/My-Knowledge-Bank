@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.*;
 @Service
 public class KnowledgeItemService {
- private static final Set<String> TYPES=Set.of("NOTE","ARTICLE","BOOKMARK","QUOTE","RESOURCE","IDEA");
+ private static final Set<String> TYPES=Set.of("NOTE","ARTICLE","BOOKMARK","QUOTE","RESOURCE","IDEA","VIDEO","LINK","FILE");
  private static final Set<String> STATUSES=Set.of("ACTIVE","DRAFT");
  private static final Set<String> FORMATS=Set.of("MARKDOWN","PLAIN_TEXT","HTML","JSON");
  private final KnowledgeItemRepository items; private final KnowledgeContentRepository contents; private final JdbcTemplate jdbc;

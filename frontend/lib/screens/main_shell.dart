@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_state.dart';
+import '../core/app_colors.dart';
 import '../core/app_theme.dart';
 import '../widgets/subject_map.dart';
+import 'topic_content_screen.dart';
 
 enum Destination { overview, library, subjects, explore, learning, concepts, ai }
 
@@ -39,7 +41,7 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       body: Row(children: [
         NavigationRail(
-          extended: width >= 1120, minExtendedWidth: 224, backgroundColor: const Color.fromARGB(255, 53, 50, 50),
+          extended: width >= 1120, minExtendedWidth: 224, backgroundColor: AppColors.ink,
           selectedIndex: selected.index,
           onDestinationSelected: (i) => setState(() => selected = Destination.values[i]),
           leading: Padding(padding: const EdgeInsets.fromLTRB(12, 24, 12, 30), child: Row(children: [
@@ -128,7 +130,7 @@ class _SubjectsPage extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(onPressed: () => showDialog(context: context, builder: (_) => const _AddSubjectDialog()), icon: const Icon(Icons.add), label: const Text('Add subject')),
       body: state.subjects.isEmpty ? Center(child: state.loadingSubjects ? const CircularProgressIndicator() : Text(state.subjectsError ?? 'No subjects yet. Add your first subject.')) :
         ListView.builder(padding: const EdgeInsets.all(16), itemCount: state.subjects.length, itemBuilder: (context, i) {
-          final s = state.subjects[i]; return Card(child: ListTile(leading: CircleAvatar(backgroundColor: SubjectMapPage.colorFor(s.color, i), child: const Icon(Icons.category, color: Colors.white)), title: Text(s.name), subtitle: Text(s.description ?? 'Tap to explore this subject')));
+          final s = state.subjects[i]; return Card(child: ListTile(leading: CircleAvatar(backgroundColor: SubjectMapPage.colorFor(s.color, i), child: const Icon(Icons.category, color: Colors.white)), title: Text(s.name), subtitle: Text(s.description ?? 'Tap to open topics'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SubjectTopicsScreen(subject: s))),));
         }));
   }
 }

@@ -40,6 +40,23 @@ class AppState extends ChangeNotifier {
     );
     user = result.user;
     workspace = result.workspace;
+    await _saveSession();
+    notifyListeners();
+    await loadSubjects();
+    await loadKnowledgeItems();
+  }
+
+  Future<void> login({required String identifier, required String password}) async {
+    final result = await api.login(identifier: identifier, password: password);
+    user = AppUser.fromJson(result['user'] as Map<String, dynamic>);
+    workspace = AppWorkspace.fromJson(result['personalWorkspace'] as Map<String, dynamic>);
+    await _saveSession();
+    notifyListeners();
+    await loadSubjects();
+    await loadKnowledgeItems();
+  }
+
+  Future<void> _saveSession() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('userId', user!.userId);
     await prefs.setInt('workspaceId', workspace!.workspaceId);
@@ -47,8 +64,6 @@ class AppState extends ChangeNotifier {
     await prefs.setString('email', user!.email);
     await prefs.setString('username', user!.username);
     await prefs.setString('workspaceName', workspace!.name);
-    notifyListeners();
-    await loadSubjects();
   }
 
   Future<void> loadSubjects() async {
@@ -66,6 +81,31 @@ class AppState extends ChangeNotifier {
     await loadSubjects();
   }
 
+
+  Future<List<Map<String, dynamic>>> topicsFor(int subjectId) => api.getTopics(subjectId);
+  Future<List<Map<String, dynamic>>> itemsForTopic(int topicId) => api.getTopicItems(topicId);
+
+  Future<void> addTopic(int subjectId, String name, String description, {int? parentTopicId}) async {
+    await api.createTopic(subjectId, name: name, description: description, parentTopicId: parentTopicId);
+  }
+
+  Future<void> deleteSubject(int subjectId) async {
+    await api.archiveSubject(subjectId);
+    await loadSubjects();
+  }
+
+  Future<void> addContent({required int topicId, required String title, required String type, String? summary, String? body, String? url}) async {
+    final created = await api.createKnowledgeItem(workspaceId: workspace!.workspaceId, userId: user!.userId,
+      title: title, itemType: type, summary: summary, contentText: body, sourceUrl: url);
+    await api.assignItemToTopic(workspace!.workspaceId, (created['itemId'] as num).toInt(), topicId);
+    await loadKnowledgeItems();
+  }
+
+  Future<void> deleteContent(int itemId) async {
+    await api.archiveKnowledgeItem(workspace!.workspaceId, itemId);
+    await loadKnowledgeItems();
+  }
+
   Future<void> loadKnowledgeItems() async {
     if (workspace == null) return;
     try { knowledgeItems = await api.getKnowledgeItems(workspace!.workspaceId); notifyListeners(); }
@@ -78,41 +118,4 @@ class AppState extends ChangeNotifier {
     user = null; workspace = null; subjects = []; knowledgeItems = [];
     notifyListeners();
   }
-
-
-Future<void> login({
-    required String identifier,
-    required String password,
-  }) async {
-    final result = await api.login(
-      identifier: identifier,
-      password: password,
-    );
-
-    // Use the existing model classes.
-    user = AppUser.fromJson(
-      result['user'] as Map<String, dynamic>,
-    );
-
-    workspace = AppWorkspace.fromJson(
-      result['personalWorkspace'] as Map<String, dynamic>,
-    );
-
-    // Save the session using the same structure as registration.
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setInt('userId', user!.userId);
-    await prefs.setInt('workspaceId', workspace!.workspaceId);
-    await prefs.setString('fullName', user!.fullName);
-    await prefs.setString('email', user!.email);
-    await prefs.setString('username', user!.username);
-    await prefs.setString('workspaceName', workspace!.name);
-
-    notifyListeners();
-
-    // Load the user's existing data.
-    await loadSubjects();
-    await loadKnowledgeItems();
-  }
-
 }

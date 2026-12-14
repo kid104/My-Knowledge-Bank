@@ -1,143 +1,497 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/app_state.dart';
-import '../core/app_theme.dart';
-import '../models/app_user.dart';
 
+import '../core/app_state.dart';
+import '../core/app_colors.dart';
+import '../models/app_user.dart';
+import '../screens/topic_content_screen.dart';
+
+/// Explore Knowledge: subjects are shown as colored honeycomb islands.
+/// Every topic returned by the existing topics API becomes a tappable hex tile.
 class SubjectMapPage extends StatefulWidget {
   final bool showHeader;
   const SubjectMapPage({super.key, this.showHeader = false});
+
   static Color colorFor(String? value, int index) {
-    if (value != null && value.isNotEmpty) {
-      final hex = value.replaceAll('#', '');
-      try { return Color(int.parse('FF$hex', radix: 16)); } catch (_) {}
+    if (value != null && value.trim().isNotEmpty) {
+      try {
+        final hex = value.trim().replaceAll('#', '');
+        return Color(int.parse(hex.length == 6 ? 'FF$hex' : hex, radix: 16));
+      } catch (_) {}
     }
-    const colors = [Color(0xFF75B843), Color(0xFFE3B52B), Color(0xFF2786D8), Color(0xFF965FCB), Color(0xFFC04F9E), Color(0xFFE87942), Color(0xFF1BA889), Color(0xFF6F8294)];
-    return colors[index % colors.length];
+    return AppColors.subjectPalette[index % AppColors.subjectPalette.length];
   }
-  @override State<SubjectMapPage> createState() => _SubjectMapPageState();
+
+  @override
+  State<SubjectMapPage> createState() => _SubjectMapPageState();
 }
+
 class _SubjectMapPageState extends State<SubjectMapPage> {
-  String? selected;
-  @override Widget build(BuildContext context) {
+  final Map<int, Future<List<Map<String, dynamic>>>> _topicRequests = {};
+
+  void _refresh(AppState state) {
+    setState(() => _topicRequests.clear());
+    state.loadSubjects();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final isAndroid = Theme.of(context).platform == TargetPlatform.android;
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      appBar: widget.showHeader ? AppBar(backgroundColor: AppColors.ink, foregroundColor: Colors.white, title: const Text('Kinnu.'), actions: [
-        IconButton(onPressed: () => _search(context), icon: const Icon(Icons.search, color: Colors.white)),
-        IconButton(onPressed: () {}, icon: const Icon(Icons.favorite_border, color: Colors.white)),
-      ]) : AppBar(backgroundColor: AppColors.ink, foregroundColor: Colors.white, title: const Text('Explore Knowledge'), actions: [
-        IconButton(onPressed: state.loadSubjects, icon: const Icon(Icons.refresh)),
-        IconButton(onPressed: () => _search(context), icon: const Icon(Icons.search)),
-      ]),
-      body: Column(children: [
-        if (widget.showHeader) const Padding(padding: EdgeInsets.fromLTRB(22, 0, 22, 8), child: Align(alignment: Alignment.centerLeft, child: Text('Your Knowledge Universe', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)))),
-        Expanded(child: state.loadingSubjects && state.subjects.isEmpty
-          ? const Center(child: CircularProgressIndicator(color: AppColors.orange))
-          : state.subjects.isEmpty
-            ? _empty(context, state)
-            : LayoutBuilder(builder: (context, constraints) {
-              final subjects = state.subjects;
-              final radius = math.min(constraints.maxWidth, constraints.maxHeight) * .36;
-              return Stack(alignment: Alignment.center, children: [
-                Positioned.fill(child: CustomPaint(painter: _OrbitPainter())),
-                Positioned(child: Container(width: 104, height: 104, decoration: BoxDecoration(color: AppColors.orange, shape: BoxShape.circle, boxShadow: [BoxShadow(color: AppColors.orange.withOpacity(.28), blurRadius: 24, spreadRadius: 4)]),
-                  child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.auto_awesome, color: Colors.white, size: 30), SizedBox(height: 4), Text('My\nKnowledge', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12))]))),
-                for (int i = 0; i < subjects.length; i++)
-                  _subjectNode(subjects[i], i, subjects.length, radius, constraints),
-                if (selected != null) Positioned(left: 16, right: 16, bottom: 12, child: _selectedCard(selected!, subjects)),
-              ]);
-            })),
-        if (isAndroid) _androidActions(context),
-      ]),
+      backgroundColor: const Color(0xFF392D43),
+      appBar: widget.showHeader
+          ? AppBar(
+              backgroundColor: const Color(0xFF392D43),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              title: const Text('Explore Knowledge',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              actions: [
+                IconButton(
+                  tooltip: 'Refresh map',
+                  onPressed: () => _refresh(state),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            )
+          : null,
+      body: Stack(
+        children: [
+          const Positioned.fill(child: _MapBackdrop()),
+          SafeArea(
+            top: !widget.showHeader,
+            child: state.loadingSubjects && state.subjects.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : state.subjects.isEmpty
+                    ? _EmptyMap(error: state.subjectsError)
+                    : CustomScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        slivers: [
+                          if (!widget.showHeader)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(22, 24, 22, 8),
+                                child: Row(
+                                  children: [
+                                    const Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Explore Knowledge',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 27,
+                                                fontWeight: FontWeight.w900,
+                                              )),
+                                          SizedBox(height: 5),
+                                          Text(
+                                            'Every subject is a world. Every topic is a tile to explore.',
+                                            style: TextStyle(
+                                                color: Color(0xFFD0C3D5),
+                                                fontSize: 13),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: () => _refresh(state),
+                                      icon: const Icon(Icons.refresh_rounded,
+                                          color: Colors.white70),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(12, 18, 12, 40),
+                            sliver: SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final subject = state.subjects[index];
+                                  final future = _topicRequests.putIfAbsent(
+                                    subject.subjectId,
+                                    () => state.topicsFor(subject.subjectId),
+                                  );
+                                  return _SubjectIsland(
+                                    subject: subject,
+                                    index: index,
+                                    topicsFuture: future,
+                                  );
+                                },
+                                childCount: state.subjects.length,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+          ),
+        ],
+      ),
     );
   }
+}
 
-  Widget _subjectNode(Subject s, int i, int count, double radius, BoxConstraints c) {
-    final angle = -math.pi / 2 + (2 * math.pi * i / count);
-    final dx = math.cos(angle) * radius, dy = math.sin(angle) * radius;
-    final color = SubjectMapPage.colorFor(s.color, i);
-    final maxWidth = math.min(160.0, math.max(100.0, c.maxWidth * .34));
-    return Positioned(
-      left: c.maxWidth / 2 + dx - maxWidth / 2,
-      top: c.maxHeight / 2 + dy - 22,
-      width: maxWidth,
-      child: GestureDetector(onTap: () => setState(() => selected = s.name == selected ? null : s.name),
-        child: AnimatedContainer(duration: const Duration(milliseconds: 180), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16), border: Border.all(color: selected == s.name ? Colors.white : color.withOpacity(.7), width: selected == s.name ? 3 : 1),
-            boxShadow: [BoxShadow(color: color.withOpacity(.25), blurRadius: 15, offset: const Offset(0, 5))]),
-          child: Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)))));
-  }
+class _SubjectIsland extends StatelessWidget {
+  final Subject subject;
+  final int index;
+  final Future<List<Map<String, dynamic>>> topicsFuture;
 
-  Widget _selectedCard(String name, List<Subject> subjects) {
-    final s = subjects.firstWhere((e) => e.name == name);
-    return Card(color: const Color(0xFF353535), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(s.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
-        Text(s.description?.isNotEmpty == true ? s.description! : 'Explore topics and knowledge within this subject.', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
-      ])),
-      const SizedBox(width: 12), FilledButton(onPressed: () => _showSubject(context, s), child: const Text('Open')),
-    ])));
-  }
+  const _SubjectIsland({
+    required this.subject,
+    required this.index,
+    required this.topicsFuture,
+  });
 
-  Widget _empty(BuildContext context, AppState state) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    const Icon(Icons.hub_outlined, color: Colors.white70, size: 60), const SizedBox(height: 16),
-    Text(state.subjectsError ?? 'Your knowledge map is ready to grow.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
-    const SizedBox(height: 16), FilledButton.icon(onPressed: () => _addSubject(context), icon: const Icon(Icons.add), label: const Text('Create your first subject'), style: FilledButton.styleFrom(backgroundColor: AppColors.orange)),
-  ])));
-
-  Widget _androidActions(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 14), child: Row(children: [
-    _roundAction(Icons.psychology_alt, 'Bank', () {}),
-    const SizedBox(width: 12),
-    Expanded(child: FilledButton.icon(onPressed: () {}, icon: const Icon(Icons.bolt), label: const Text('Smart Session'), style: FilledButton.styleFrom(backgroundColor: AppColors.orange, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 18)))),
-    const SizedBox(width: 12), _roundAction(Icons.emoji_events, 'Progress', () {}),
-  ]));
-
-  Widget _roundAction(IconData icon, String label, VoidCallback onTap) => Column(mainAxisSize: MainAxisSize.min, children: [
-    InkWell(onTap: onTap, borderRadius: BorderRadius.circular(40), child: CircleAvatar(radius: 27, backgroundColor: AppColors.orange, child: Icon(icon, color: Colors.white))),
-    const SizedBox(height: 4), Text(label, style: const TextStyle(color: Colors.white, fontSize: 10)),
-  ]);
-
-  Future<void> _addSubject(BuildContext context) async {
-    final name = TextEditingController();
-    final result = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(title: const Text('Create a subject'), content: TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Subject name')), actions: [
-      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-      FilledButton(onPressed: () => Navigator.pop(ctx, name.text.trim()), child: const Text('Create')),
-    ]));
-    if (result != null && result.isNotEmpty && context.mounted) {
-      try { await context.read<AppState>().addSubject(result, '', '#75B843'); }
-      catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
-    }
-  }
-  Future<void> _search(BuildContext context) async {
-    final c = TextEditingController();
-    await showDialog(context: context, builder: (ctx) => AlertDialog(title: const Text('Find a subject'), content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'Search by subject name')), actions: [
-      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-      FilledButton(onPressed: () { final q = c.text.toLowerCase(); final matches = context.read<AppState>().subjects.where((s) => s.name.toLowerCase().contains(q)); final match = matches.isEmpty ? null : matches.first; if (match != null) setState(() => selected = match.name); Navigator.pop(ctx); }, child: const Text('Search')),
-    ]));
-  }
-  void _showSubject(BuildContext context, Subject s) {
-    showModalBottomSheet(context: context, backgroundColor: const Color(0xFF303030), builder: (_) => Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(s.name, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8), Text(s.description ?? 'Topics for this subject will be displayed here.', style: const TextStyle(color: Colors.white70)),
-      const SizedBox(height: 16), const Text('Topic navigation is the next screen to be connected.', style: TextStyle(color: Colors.white54)),
-    ])));
+  @override
+  Widget build(BuildContext context) {
+    final color = SubjectMapPage.colorFor(subject.color, index);
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: topicsFuture,
+      builder: (context, snapshot) {
+        final topics = snapshot.data ?? const <Map<String, dynamic>>[];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 30),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final available = constraints.maxWidth;
+              final tileWidth = available < 380 ? 76.0 : 86.0;
+              final columns = math.max(2, (available / (tileWidth + 2)).floor()).toInt();
+              final rows = <List<Map<String, dynamic>>>[];
+              for (var i = 0; i < topics.length; i += columns) {
+                rows.add(topics.sublist(
+                    i, math.min(i + columns, topics.length).toInt()));
+              }
+              final rowHeight = tileWidth * 1.08;
+              final clusterHeight = rows.isEmpty
+                  ? 105.0
+                  : rows.length * rowHeight + (rows.length - 1) * 1.0;
+              return Column(
+                children: [
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox(
+                        height: clusterHeight,
+                        width: double.infinity,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (rows.isEmpty)
+                              SizedBox(
+                                height: clusterHeight,
+                                child: Center(
+                                  child: Icon(Icons.add_circle_outline,
+                                      size: 36, color: color.withOpacity(.7)),
+                                ),
+                              )
+                            else
+                              for (var rowIndex = 0;
+                                  rowIndex < rows.length;
+                                  rowIndex++)
+                                SizedBox(
+                                  height: rowHeight,
+                                  child: Transform.translate(
+                                    offset: Offset(
+                                        rowIndex.isOdd ? tileWidth / 2 : 0, 0),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        for (final topic in rows[rowIndex])
+                                          _TopicHexTile(
+                                            width: tileWidth,
+                                            height: tileWidth * 1.08,
+                                            color: color,
+                                            title: topic['name']?.toString() ??
+                                                'Topic',
+                                            onTap: () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    TopicContentScreen(
+                                                  topic: topic,
+                                                  subject: subject,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                          ],
+                        ),
+                      ),
+                      IgnorePointer(
+                        child: Container(
+                          constraints: BoxConstraints(
+                              maxWidth: math.min(available - 24, 340)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 23, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _shade(color, .88),
+                            borderRadius: BorderRadius.circular(13),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(.28),
+                                blurRadius: 13,
+                                offset: const Offset(0, 5),
+                              ),
+                            ],
+                            border: Border.all(
+                                color: Colors.white.withOpacity(.17),
+                                width: 1),
+                          ),
+                          child: Text(
+                            subject.name,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              height: 1.08,
+                              shadows: [
+                                Shadow(color: Colors.black26, blurRadius: 5)
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (snapshot.connectionState == ConnectionState.waiting)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: SizedBox(
+                        width: 90,
+                        child: LinearProgressIndicator(
+                          minHeight: 2,
+                          color: color,
+                          backgroundColor: Colors.white12,
+                        ),
+                      ),
+                    )
+                  else if (topics.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('No topics yet · add a topic to grow this island',
+                          style: TextStyle(
+                              color: Colors.white.withOpacity(.65),
+                              fontSize: 11)),
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
   }
 }
-class _OrbitPainter extends CustomPainter {
-  @override void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final p = Paint()..color = Colors.white.withOpacity(.06)..style = PaintingStyle.stroke..strokeWidth = 1;
-    for (final r in [size.shortestSide * .18, size.shortestSide * .34, size.shortestSide * .48]) {
-      canvas.drawCircle(center, r, p);
-    }
-    final dot = Paint()..color = AppColors.orange.withOpacity(.28);
-    for (int i = 0; i < 90; i++) {
-      final a = i * .71, r = size.shortestSide * (.18 + (i % 7) * .045);
-      canvas.drawCircle(Offset(center.dx + math.cos(a) * r, center.dy + math.sin(a) * r), 1.4, dot);
+
+class _TopicHexTile extends StatelessWidget {
+  final double width;
+  final double height;
+  final Color color;
+  final String title;
+  final VoidCallback onTap;
+
+  const _TopicHexTile({
+    required this.width,
+    required this.height,
+    required this.color,
+    required this.title,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: const _HexagonBorder(),
+          onTap: onTap,
+          child: CustomPaint(
+            painter: _HexTilePainter(color),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(11, 25, 11, 22),
+              child: Center(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.05,
+                    shadows: [Shadow(color: Colors.black45, blurRadius: 3)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HexagonBorder extends ShapeBorder {
+  const _HexagonBorder();
+  @override EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+  @override Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      _hexPath(rect);
+  @override Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _hexPath(rect.deflate(2));
+  @override void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+  @override ShapeBorder scale(double t) => this;
+}
+
+Path _hexPath(Rect rect) {
+  final cut = rect.width * .25;
+  return Path()
+    ..moveTo(rect.left + cut, rect.top)
+    ..lineTo(rect.right - cut, rect.top)
+    ..lineTo(rect.right, rect.top + rect.height / 2)
+    ..lineTo(rect.right - cut, rect.bottom)
+    ..lineTo(rect.left + cut, rect.bottom)
+    ..lineTo(rect.left, rect.top + rect.height / 2)
+    ..close();
+}
+
+class _HexTilePainter extends CustomPainter {
+  final Color color;
+  _HexTilePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final path = _hexPath(rect.deflate(2));
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [_shade(color, 1.28), color, _shade(color, .62)],
+        stops: const [0, .52, 1],
+      ).createShader(rect);
+    canvas.drawShadow(path, Colors.black.withOpacity(.34), 5, true);
+    canvas.drawPath(path, paint);
+
+    final topFacet = Path()
+      ..moveTo(size.width * .25, 3)
+      ..lineTo(size.width * .75, 3)
+      ..lineTo(size.width * .5, size.height * .48)
+      ..close();
+    canvas.drawPath(
+        topFacet,
+        Paint()..color = Colors.white.withOpacity(.10));
+    final leftFacet = Path()
+      ..moveTo(3, size.height * .5)
+      ..lineTo(size.width * .5, size.height * .48)
+      ..lineTo(size.width * .5, size.height - 3)
+      ..lineTo(size.width * .25, size.height - 3)
+      ..lineTo(3, size.height * .5)
+      ..close();
+    canvas.drawPath(
+        leftFacet,
+        Paint()..color = Colors.white.withOpacity(.055));
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = Colors.white.withOpacity(.38),
+    );
+
+    final sparkle = Offset(size.width * .73, size.height * .28);
+    final starPaint = Paint()..color = Colors.white.withOpacity(.48);
+    canvas.drawCircle(sparkle, 2.1, starPaint);
+    canvas.drawLine(Offset(sparkle.dx - 8, sparkle.dy),
+        Offset(sparkle.dx + 8, sparkle.dy), starPaint..strokeWidth = 1);
+    canvas.drawLine(Offset(sparkle.dx, sparkle.dy - 8),
+        Offset(sparkle.dx, sparkle.dy + 8), starPaint..strokeWidth = 1);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HexTilePainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _MapBackdrop extends StatelessWidget {
+  const _MapBackdrop();
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _BackdropPainter(),
+        child: const SizedBox.expand(),
+      );
+}
+
+class _BackdropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF382D45), Color(0xFF503B55), Color(0xFF76536C)],
+        ).createShader(rect),
+    );
+    final dots = Paint()..color = Colors.white.withOpacity(.12);
+    for (var i = 0; i < 95; i++) {
+      final x = (i * 73.0) % size.width;
+      final y = (i * 137.0) % size.height;
+      canvas.drawCircle(Offset(x, y), i % 5 == 0 ? 1.5 : .7, dots);
     }
   }
-  @override bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+
+  @override
+  bool shouldRepaint(covariant _BackdropPainter oldDelegate) => false;
+}
+
+class _EmptyMap extends StatelessWidget {
+  final String? error;
+  const _EmptyMap({this.error});
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.public_rounded,
+                  color: Colors.white70, size: 58),
+              const SizedBox(height: 14),
+              const Text('Your knowledge world is waiting',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold)),
+              const SizedBox(height: 7),
+              Text(error ?? 'Create a subject to begin building your islands.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70)),
+            ],
+          ),
+        ),
+      );
+}
+
+Color _shade(Color color, double factor) {
+  final hsl = HSLColor.fromColor(color);
+  return hsl.withLightness((hsl.lightness * factor).clamp(.08, .88).toDouble()).toColor();
 }
