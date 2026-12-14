@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_state.dart';
-import '../core/app_theme.dart';
+
 import 'login_screen.dart';
+import '../core/app_colors.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -29,9 +30,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Widget _brand() => Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    const Text('Knowledge Bank', style: TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w800)),
+    const Text('Knowledge Bank', style: TextStyle(color: AppColors.white, fontSize: 38, fontWeight: FontWeight.w800)),
     const SizedBox(height: 12),
-    Text('Build a space for everything you learn.', style: TextStyle(color: Colors.white.withOpacity(.72), fontSize: 18)),
+    Text('Build a space for everything you learn.', style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: 18)),
     const SizedBox(height: 34),
     const Wrap(spacing: 10, runSpacing: 10, children: [
       _Pill('Science', Color(0xFF75B843)), _Pill('Technology', Color(0xFF2786D8)),
